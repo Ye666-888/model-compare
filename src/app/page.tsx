@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AIModel, models, providers, capabilities } from "@/data/models";
+import { AIModel, models, providers, capabilities, scenarioOptions, recommendModels } from "@/data/models";
 
 export default function Home() {
   const [selectedModels, setSelectedModels] = useState<string[]>([]);
@@ -9,6 +9,11 @@ export default function Home() {
   const [selectedCapabilities, setSelectedCapabilities] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [showCompare, setShowCompare] = useState(false);
+  
+  // 新增：场景推荐
+  const [selectedScenario, setSelectedScenario] = useState<string>("");
+  const [budget, setBudget] = useState<"free" | "low" | "medium" | "high">("medium");
+  const [showRecommendation, setShowRecommendation] = useState(false);
 
   const filteredModels = models.filter((model) => {
     if (selectedProviders.length > 0 && !selectedProviders.includes(model.provider)) return false;
@@ -21,6 +26,11 @@ export default function Home() {
     if (searchQuery && !model.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
     return true;
   });
+
+  // 获取推荐模型
+  const recommendedModels = selectedScenario || selectedCapabilities.length > 0
+    ? recommendModels(selectedCapabilities, budget, selectedScenario)
+    : [];
 
   const toggleModel = (id: string) => {
     if (selectedModels.includes(id)) {
@@ -59,6 +69,119 @@ export default function Home() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-6">
+        {/* 智能推荐区域 */}
+        <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg shadow p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold text-gray-900">✨ 智能推荐</h2>
+            <button
+              onClick={() => setShowRecommendation(!showRecommendation)}
+              className="text-blue-500 hover:text-blue-700 text-sm"
+            >
+              {showRecommendation ? "收起" : "展开"}
+            </button>
+          </div>
+          
+          {showRecommendation && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-4 items-center">
+                {/* 场景选择 */}
+                <div>
+                  <label className="block text-sm text-gray-600 mb-1">使用场景</label>
+                  <select
+                    value={selectedScenario}
+                    onChange={(e) => setSelectedScenario(e.target.value)}
+                    className="px-3 py-2 border rounded-lg w-40"
+                  >
+                    <option value="">请选择场景</option>
+                    {scenarioOptions.map((opt) => (
+                      <option key={opt.key} value={opt.key}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                
+                {/* 预算选择 */}
+                <div>
+                  <label className="block text-sm text-gray-600 mb-1">预算</label>
+                  <select
+                    value={budget}
+                    onChange={(e) => setBudget(e.target.value as any)}
+                    className="px-3 py-2 border rounded-lg w-32"
+                  >
+                    <option value="free">免费</option>
+                    <option value="low">低成本</option>
+                    <option value="medium">中等</option>
+                    <option value="high">不差钱</option>
+                  </select>
+                </div>
+                
+                {/* 能力筛选 */}
+                <div>
+                  <label className="block text-sm text-gray-600 mb-1">需要能力</label>
+                  <div className="flex gap-1 flex-wrap">
+                    {capabilities.map((cap) => (
+                      <button
+                        key={cap.key}
+                        onClick={() => toggleCapability(cap.key)}
+                        className={`px-2 py-1 rounded text-xs ${
+                          selectedCapabilities.includes(cap.key)
+                            ? "bg-purple-500 text-white"
+                            : "bg-gray-200 text-gray-700"
+                        }`}
+                      >
+                        {cap.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 推荐结果 */}
+              {recommendedModels.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="text-sm font-medium text-gray-700 mb-2">为你推荐：</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {recommendedModels.map((model) => (
+                      <div
+                        key={model.id}
+                        className="bg-white rounded-lg p-4 shadow hover:shadow-md transition cursor-pointer"
+                        onClick={() => {
+                          if (!selectedModels.includes(model.id) && selectedModels.length < 4) {
+                            setSelectedModels([...selectedModels, model.id]);
+                          }
+                        }}
+                      >
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <h4 className="font-semibold text-gray-900">{model.name}</h4>
+                            <span className="text-sm text-gray-500">{model.provider}</span>
+                          </div>
+                          <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">
+                            性价比 {model.valueScore}/5
+                          </span>
+                        </div>
+                        <div className="mt-2 text-sm text-gray-600">
+                          <p>💰 ${model.pricing.inputPrice}/M</p>
+                          <p>📚 {model.limits.contextLength >= 1000000 
+                            ? `${model.limits.contextLength / 1000000}M` 
+                            : `${model.limits.contextLength / 1000}K`} tokens</p>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {model.scenarios.slice(0, 2).map((s) => (
+                            <span key={s} className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded">
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">💡 点击卡片可添加到对比栏</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Filter Bar */}
         <div className="bg-white rounded-lg shadow p-4 mb-6">
           <div className="flex flex-wrap gap-4 items-center">
@@ -121,6 +244,7 @@ export default function Home() {
                   setSelectedProviders([]);
                   setSelectedCapabilities([]);
                   setSearchQuery("");
+                  setSelectedScenario("");
                 }}
                 className="text-sm text-red-500 hover:text-red-700"
               >
@@ -205,6 +329,22 @@ export default function Home() {
                       </td>
                     ))}
                   </tr>
+                  <tr>
+                    <td className="px-4 py-3 text-sm font-medium text-gray-500">性价比</td>
+                    {selectedModelData.map((model) => (
+                      <td key={model.id} className="px-4 py-3 text-sm text-gray-900">
+                        {"⭐".repeat(model.valueScore)}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 text-sm font-medium text-gray-500">适用场景</td>
+                    {selectedModelData.map((model) => (
+                      <td key={model.id} className="px-4 py-3 text-sm text-gray-900">
+                        {model.scenarios.join(", ")}
+                      </td>
+                    ))}
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -261,16 +401,11 @@ function ModelCard({
           <h3 className="text-lg font-semibold text-gray-900">{model.name}</h3>
           <span className="text-sm text-gray-500">{model.provider}</span>
         </div>
-        <button
-          onClick={onToggle}
-          className={`px-3 py-1 rounded text-sm ${
-            selected
-              ? "bg-blue-500 text-white"
-              : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-          }`}
-        >
-          {selected ? "已选择" : "对比"}
-        </button>
+        <div className="text-right">
+          <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded block">
+            ⭐ {model.valueScore}/5
+          </span>
+        </div>
       </div>
 
       <div className="space-y-3 text-sm">
@@ -309,6 +444,17 @@ function ModelCard({
             </span>
           ))}
       </div>
+      
+      <button
+        onClick={onToggle}
+        className={`mt-4 w-full py-2 rounded text-sm ${
+          selected
+            ? "bg-blue-500 text-white"
+            : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+        }`}
+      >
+        {selected ? "已选择" : "对比"}
+      </button>
     </div>
   );
 }
